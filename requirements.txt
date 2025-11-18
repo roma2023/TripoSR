@@ -1,12 +1,25 @@
+# FastAPI and server
+fastapi==0.104.1
+uvicorn[standard]==0.24.0
+pydantic==2.5.0
+python-multipart==0.0.6
+
+# AWS
+boto3==1.29.7
+
+# TripoSR dependencies
+torch==2.1.0
+torchvision==0.16.0
 omegaconf==2.3.0
 Pillow==10.1.0
 einops==0.7.0
-git+https://github.com/tatsy/torchmcubes.git
 transformers==4.35.0
 trimesh==4.0.5
-rembg
-huggingface-hub
-imageio[ffmpeg]
-gradio
+rembg==2.0.50
+huggingface-hub==0.19.4
+imageio[ffmpeg]==2.33.0
 xatlas==0.0.9
-moderngl==5.10.0
+
+# Additional utilities
+requests==2.31.0
+numpy==1.24.3
