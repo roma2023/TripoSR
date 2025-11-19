@@ -61,6 +61,7 @@ class GenerateFromImageRequest(BaseModel):
     foreground_ratio: Optional[float] = Field(0.85, description="Foreground ratio", ge=0.5, le=0.95)
     mc_resolution: Optional[int] = Field(256, description="Marching cubes resolution", ge=128, le=512)
     remove_background: Optional[bool] = Field(True, description="Auto-remove background")
+    vertex_colors: Optional[bool] = Field(False, description="Include vertex colors (increases file size ~40%, less flexible for customization)")  # ← NEW
 
 class GenerateResponse(BaseModel):
     model_url: str = Field(..., description="Download URL of the generated GLB model")
@@ -172,7 +173,7 @@ def preprocess_image(image: Image.Image, remove_bg: bool = True, foreground_rati
     
     return image
 
-def generate_3d_model(image: Image.Image, mc_resolution: int = 256) -> tuple:
+def generate_3d_model(image: Image.Image, mc_resolution: int = 256, has_vertex_color: bool = False) -> tuple:
     """Generate 3D model from preprocessed image"""
     start_time = time.time()
     
@@ -180,8 +181,12 @@ def generate_3d_model(image: Image.Image, mc_resolution: int = 256) -> tuple:
     with torch.no_grad():
         scene_codes = model([image], device=device)
     
-    # Extract mesh
-    meshes = model.extract_mesh(scene_codes, resolution=mc_resolution)
+    # Extract mesh with optional vertex colors
+    meshes = model.extract_mesh(
+        scene_codes, 
+        resolution=mc_resolution,
+        has_vertex_color=has_vertex_color  # ← Now configurable
+    )
     mesh = meshes[0]
     
     processing_time = time.time() - start_time
@@ -260,7 +265,8 @@ async def generate_from_image(
     if not verify_api_key(api_key):
         raise HTTPException(status_code=401, detail="Invalid API key")
     
-    logger.info(f" Received generation request from image: {request.image_url}")
+    logger.info(f"Received generation request from image: {request.image_url}")
+    logger.info(f"   Vertex colors: {request.vertex_colors}")  # ← Log the choice
     
     try:
         # Download image from URL
@@ -269,7 +275,7 @@ async def generate_from_image(
         input_image = Image.open(BytesIO(response.content))
         
         # Preprocess image
-        logger.info(" Preprocessing image...")
+        logger.info("Preprocessing image...")
         processed_image = preprocess_image(
             input_image,
             remove_bg=request.remove_background,
@@ -277,10 +283,11 @@ async def generate_from_image(
         )
         
         # Generate 3D model
-        logger.info("🎨 Generating 3D model...")
+        logger.info("Generating 3D model...")
         mesh, processing_time, vertices, faces = generate_3d_model(
             processed_image,
-            mc_resolution=request.mc_resolution
+            mc_resolution=request.mc_resolution,
+            has_vertex_color=request.vertex_colors  # ← Pass user's choice
         )
         
         # Save mesh and thumbnail
@@ -290,12 +297,12 @@ async def generate_from_image(
         
         # Export mesh as GLB
         mesh.export(str(model_path), file_type='glb')
-        logger.info(f" Mesh exported: {model_path}")
+        logger.info(f"Mesh exported: {model_path}")
         
         # Create thumbnail
         create_thumbnail(mesh, str(thumbnail_path))
         
-        logger.info(f" Generation completed in {processing_time:.2f}s")
+        logger.info(f"Generation completed in {processing_time:.2f}s")
         
         # Return download URLs (relative to this server)
         return GenerateResponse(
@@ -309,10 +316,10 @@ async def generate_from_image(
         )
         
     except requests.RequestException as e:
-        logger.error(f" Failed to download image: {e}")
+        logger.error(f"Failed to download image: {e}")
         raise HTTPException(status_code=400, detail=f"Failed to download image: {str(e)}")
     except Exception as e:
-        logger.error(f" Generation failed: {e}")
+        logger.error(f"Generation failed: {e}")
         raise HTTPException(status_code=500, detail=f"Generation failed: {str(e)}")
 
 @app.post("/generate/upload")
@@ -321,6 +328,7 @@ async def generate_from_upload(
     remove_bg: bool = True,
     foreground_ratio: float = 0.85,
     mc_resolution: int = 256,
+    vertex_colors: bool = False,  # ← NEW parameter
     api_key: str = None
 ):
     """Generate 3D model from uploaded image file"""
@@ -328,7 +336,8 @@ async def generate_from_upload(
     if not verify_api_key(api_key):
         raise HTTPException(status_code=401, detail="Invalid API key")
     
-    logger.info(f" Received file upload: {file.filename}")
+    logger.info(f"Received file upload: {file.filename}")
+    logger.info(f"   Vertex colors: {vertex_colors}")  # ← Log the choice
     
     try:
         # Read uploaded file
@@ -336,7 +345,7 @@ async def generate_from_upload(
         input_image = Image.open(BytesIO(contents))
         
         # Preprocess image
-        logger.info(" Preprocessing image...")
+        logger.info("Preprocessing image...")
         processed_image = preprocess_image(
             input_image,
             remove_bg=remove_bg,
@@ -344,10 +353,11 @@ async def generate_from_upload(
         )
         
         # Generate 3D model
-        logger.info(" Generating 3D model...")
+        logger.info("Generating 3D model...")
         mesh, processing_time, vertices, faces = generate_3d_model(
             processed_image,
-            mc_resolution=mc_resolution
+            mc_resolution=mc_resolution,
+            has_vertex_color=vertex_colors  # ← Pass user's choice
         )
         
         # Save mesh and thumbnail
@@ -357,12 +367,12 @@ async def generate_from_upload(
         
         # Export mesh as GLB
         mesh.export(str(model_path), file_type='glb')
-        logger.info(f" Mesh exported: {model_path}")
+        logger.info(f"Mesh exported: {model_path}")
         
         # Create thumbnail
         create_thumbnail(mesh, str(thumbnail_path))
         
-        logger.info(f" Generation completed in {processing_time:.2f}s")
+        logger.info(f"Generation completed in {processing_time:.2f}s")
         
         return {
             "model_url": f"/download/{request_id}.glb",
@@ -375,7 +385,7 @@ async def generate_from_upload(
         }
         
     except Exception as e:
-        logger.error(f" Generation failed: {e}")
+        logger.error(f"Generation failed: {e}")
         raise HTTPException(status_code=500, detail=f"Generation failed: {str(e)}")
 
 @app.get("/download/{filename}")
