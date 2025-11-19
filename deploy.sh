@@ -39,7 +39,7 @@ cd $APP_DIR
 # Clone TripoSR repository if not exists
 if [ ! -d "TripoSR" ]; then
     echo "Cloning TripoSR repository..."
-    git clone https://github.com/VAST-AI-Research/TripoSR.git
+    git clone https://github.com/roma2023/TripoSR.git
 fi
 
 cd TripoSR
@@ -64,7 +64,7 @@ pip install -r requirements.txt
 # Install torchmcubes with CUDA
 echo "Installing torchmcubes with CUDA support..."
 pip uninstall -y torchmcubes || true
-pip install git+https://github.com/tatsy/torchmcubes.git
+pip install --no-build-isolation git+https://github.com/tatsy/torchmcubes.git@3aef8afa5f21b113afc4f4ea148baee850cbd472
 
 # Copy environment configuration
 if [ ! -f ".env" ]; then
