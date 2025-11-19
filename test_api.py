@@ -7,7 +7,7 @@ API_KEY = "your-secure-api-key-change-this"
 
 def test_health():
     """Test health endpoint"""
-    print("🏥 Testing health endpoint...")
+    print("Testing health endpoint...")
     response = requests.get(f"{BASE_URL}/health")
     print(f"Status: {response.status_code}")
     print(f"Response: {response.json()}")
@@ -15,10 +15,10 @@ def test_health():
 
 def test_generate_from_image():
     """Test image-to-3D generation"""
-    print("🖼️ Testing image-to-3D generation...")
+    print("Testing image-to-3D generation...")
     
     # Use a sample image URL
-    image_url = "https://raw.githubusercontent.com/VAST-AI-Research/TripoSR/main/examples/chair.png"
+    image_url = "https://raw.githubusercontent.com/roma2023/TripoSR/main/examples/chair.png"
     
     payload = {
         "image_url": image_url,
@@ -40,7 +40,7 @@ def test_generate_from_image():
     print(f"Status: {response.status_code}")
     if response.status_code == 200:
         data = response.json()
-        print(f"✅ Success!")
+        print(f"Success!")
         print(f"  Model URL: {data['model_url']}")
         print(f"  Thumbnail URL: {data['thumbnail_url']}")
         print(f"  Processing Time: {data['processing_time']:.2f}s")
@@ -48,11 +48,11 @@ def test_generate_from_image():
         print(f"  Faces: {data['faces']}")
         print(f"  Total Time (including network): {elapsed:.2f}s")
     else:
-        print(f"❌ Failed: {response.text}")
+        print(f"Failed: {response.text}")
     print()
 
 if __name__ == "__main__":
-    print("🧪 TripoSR API Test Suite\n")
+    print("TripoSR API Test Suite\n")
     test_health()
     test_generate_from_image()
-    print("✅ All tests completed!")
+    print("All tests completed!")

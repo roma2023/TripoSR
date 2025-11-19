@@ -92,12 +92,12 @@ class HealthResponse(BaseModel):
 async def lifespan(app: FastAPI):
     """Startup and shutdown events"""
     # Startup
-    logger.info("🚀 Starting TripoSR FastAPI Service...")
+    logger.info(" Starting TripoSR FastAPI Service...")
     await initialize_services()
-    logger.info("✅ All services initialized successfully")
+    logger.info(" All services initialized successfully")
     yield
     # Shutdown
-    logger.info("🛑 Shutting down services...")
+    logger.info(" Shutting down services...")
     await cleanup_services()
 
 app = FastAPI(
@@ -138,12 +138,12 @@ async def initialize_services():
     )
     model.renderer.set_chunk_size(CHUNK_SIZE)
     model.to(device)
-    logger.info("✅ TripoSR model loaded successfully")
+    logger.info(" TripoSR model loaded successfully")
     
     # 3. Initialize background removal
     logger.info("Initializing background removal (rembg)...")
     rembg_session = rembg.new_session()
-    logger.info("✅ Background removal initialized")
+    logger.info(" Background removal initialized")
     
     # 4. Initialize S3 client
     logger.info("Connecting to AWS S3...")
@@ -156,9 +156,9 @@ async def initialize_services():
     # Test S3 connection
     try:
         s3_client.head_bucket(Bucket=S3_BUCKET)
-        logger.info(f"✅ Connected to S3 bucket: {S3_BUCKET}")
+        logger.info(f" Connected to S3 bucket: {S3_BUCKET}")
     except Exception as e:
-        logger.error(f"❌ Failed to connect to S3: {e}")
+        logger.error(f" Failed to connect to S3: {e}")
         raise
     
     logger.info("🎉 All services initialized successfully!")
@@ -170,7 +170,7 @@ async def cleanup_services():
         del model
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
-    logger.info("✅ Cleanup completed")
+    logger.info(" Cleanup completed")
 
 def verify_api_key(api_key: str) -> bool:
     """Simple API key verification"""
@@ -229,10 +229,10 @@ def upload_to_s3(file_path: str, s3_key: str, content_type: str = "application/o
         
         # Generate public URL
         url = f"https://{S3_BUCKET}.s3.{AWS_REGION}.amazonaws.com/{s3_key}"
-        logger.info(f"✅ Uploaded to S3: {url}")
+        logger.info(f" Uploaded to S3: {url}")
         return url
     except Exception as e:
-        logger.error(f"❌ S3 upload failed: {e}")
+        logger.error(f" S3 upload failed: {e}")
         raise HTTPException(status_code=500, detail=f"S3 upload failed: {str(e)}")
 
 def create_thumbnail(mesh: trimesh.Trimesh, output_path: str, size: tuple = (512, 512)):
@@ -245,9 +245,9 @@ def create_thumbnail(mesh: trimesh.Trimesh, output_path: str, size: tuple = (512
         # Save thumbnail
         img = Image.open(BytesIO(png_data))
         img.save(output_path, format='PNG')
-        logger.info(f"✅ Thumbnail created: {output_path}")
+        logger.info(f" Thumbnail created: {output_path}")
     except Exception as e:
-        logger.warning(f"⚠️ Thumbnail creation failed: {e}")
+        logger.warning(f" Thumbnail creation failed: {e}")
         # Create a simple placeholder
         img = Image.new('RGB', size, color=(100, 100, 100))
         img.save(output_path, format='PNG')
@@ -294,7 +294,7 @@ async def generate_from_image(
     if not verify_api_key(api_key):
         raise HTTPException(status_code=401, detail="Invalid API key")
     
-    logger.info(f"📥 Received generation request from image: {request.image_url}")
+    logger.info(f" Received generation request from image: {request.image_url}")
     
     try:
         # Download image from URL
@@ -323,7 +323,7 @@ async def generate_from_image(
             
             # Export mesh as GLB
             mesh.export(model_path, file_type='glb')
-            logger.info(f"✅ Mesh exported: {model_path}")
+            logger.info(f" Mesh exported: {model_path}")
             
             # Create thumbnail
             create_thumbnail(mesh, thumbnail_path)
@@ -335,7 +335,7 @@ async def generate_from_image(
             model_url = upload_to_s3(model_path, model_s3_key, "model/gltf-binary")
             thumbnail_url = upload_to_s3(thumbnail_path, thumbnail_s3_key, "image/png")
         
-        logger.info(f"✅ Generation completed in {processing_time:.2f}s")
+        logger.info(f" Generation completed in {processing_time:.2f}s")
         
         return GenerateResponse(
             model_url=model_url,
@@ -347,10 +347,10 @@ async def generate_from_image(
         )
         
     except requests.RequestException as e:
-        logger.error(f"❌ Failed to download image: {e}")
+        logger.error(f" Failed to download image: {e}")
         raise HTTPException(status_code=400, detail=f"Failed to download image: {str(e)}")
     except Exception as e:
-        logger.error(f"❌ Generation failed: {e}")
+        logger.error(f" Generation failed: {e}")
         raise HTTPException(status_code=500, detail=f"Generation failed: {str(e)}")
 
 @app.post("/generate/text", response_model=GenerateResponse)
@@ -368,7 +368,7 @@ async def generate_from_text(
     if not verify_api_key(api_key):
         raise HTTPException(status_code=401, detail="Invalid API key")
     
-    logger.warning("⚠️ Text-to-3D requires text-to-image preprocessing (not implemented)")
+    logger.warning(" Text-to-3D requires text-to-image preprocessing (not implemented)")
     raise HTTPException(
         status_code=501,
         detail="Text-to-3D requires integration with text-to-image model (e.g., Stable Diffusion). Please use /generate/image endpoint with a pre-generated image."
